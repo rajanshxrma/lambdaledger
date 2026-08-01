@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  test:
+    name: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Clone the code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Start Postgres
+        run: docker compose up -d db
+
+      - name: Wait for Postgres to be healthy
+        run: |
+          for i in $(seq 1 30); do
+            cid=$(docker compose ps -q db)
+            status=$(docker inspect --format='{{.State.Health.Status}}' "$cid")
+            if [ "$status" = "healthy" ]; then
+              echo "db is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::db did not become healthy in time"
+          exit 1
+
+      # Real gate, not advisory: builds the project inside the same
+      # multi-stage Dockerfile the README documents, then runs both the
+      # QuickCheck property suite and the Postgres integration suite
+      # (including the concurrent-contention replay proof) against the
+      # database started above.
+      - name: Build and run test suite (PropSpec + IntegrationSpec)
+        run: docker compose run --rm test

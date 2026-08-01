@@ -1,0 +1,72 @@
+cabal-version:      2.4
+name:               lambdaledger
+version:            0.1.0.0
+synopsis:           A double-entry ledger REST API in typed Haskell
+license:            MIT
+author:             Rajan Sharma
+build-type:         Simple
+
+common warnings
+  ghc-options: -Wall -Wcompat -Wincomplete-record-updates
+               -Wincomplete-uni-patterns -Wredundant-constraints
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  exposed-modules:  LambdaLedger.Types
+                     LambdaLedger.Model
+                     LambdaLedger.Db
+                     LambdaLedger.Occ
+                     LambdaLedger.Api
+  build-depends:    base >=4.14 && <5
+                   , aeson
+                   , async
+                   , bytestring
+                   , containers
+                   , postgresql-simple
+                   , random
+                   , resource-pool
+                   , servant
+                   , servant-server
+                   , text
+                   , time
+                   , uuid
+                   , warp
+  default-language: Haskell2010
+
+executable lambdaledger
+  import:           warnings
+  hs-source-dirs:   app
+  main-is:          Main.hs
+  ghc-options:      -threaded -rtsopts "-with-rtsopts=-N2"
+  build-depends:    base
+                   , bytestring
+                   , lambdaledger
+                   , postgresql-simple
+                   , resource-pool
+                   , servant
+                   , servant-server
+                   , warp
+  default-language: Haskell2010
+
+test-suite lambdaledger-test
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Spec.hs
+  other-modules:    PropSpec
+                     IntegrationSpec
+  build-depends:    base
+                   , lambdaledger
+                   , async
+                   , bytestring
+                   , containers
+                   , hspec
+                   , postgresql-simple
+                   , QuickCheck
+                   , random
+                   , resource-pool
+                   , text
+                   , time
+                   , uuid
+  default-language: Haskell2010

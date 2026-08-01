@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lambdaledger
+      POSTGRES_PASSWORD: lambdaledger
+      POSTGRES_DB: lambdaledger
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lambdaledger"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "5433:5432"
+
+  api:
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "host=db port=5432 user=lambdaledger password=lambdaledger dbname=lambdaledger"
+    ports:
+      - "8080:8080"
+
+  test:
+    build:
+      context: .
+      target: build
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "host=db port=5432 user=lambdaledger password=lambdaledger dbname=lambdaledger"
+    command: ["/out/lambdaledger-test"]
