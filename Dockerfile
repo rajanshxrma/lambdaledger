@@ -7,20 +7,12 @@
 # layer: if this RUN gets interrupted (Docker Desktop restart, machine
 # sleep, network drop) a retry resumes from whatever was already
 # downloaded/built instead of starting over from zero.
-FROM haskell:9.6 AS deps
+FROM haskell:9.10-bookworm AS deps
 WORKDIR /build
 # postgresql-simple's Setup.hs configure step shells out to pg_config /
-# links against libpq — the base image has neither, only the runtime
-# libpq5 gets installed later in the slim `runtime` stage. Debian
-# bookworm's own libpq-dev is only PostgreSQL 13, but the resolved
-# postgresql-libpq Hackage version requires >=14.12 at configure time —
-# pull a current libpq from the official PGDG apt repo instead of the
-# distro default.
+# links against libpq, and the base image has neither. The resolved
+# postgresql-libpq needs >=14.12; bookworm ships 15.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends wget gnupg lsb-release ca-certificates && \
-    wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /etc/apt/trusted.gpg.d/postgresql.gpg && \
-    echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list && \
-    apt-get update && \
     apt-get install -y --no-install-recommends libpq-dev pkg-config && \
     rm -rf /var/lib/apt/lists/*
 COPY lambdaledger.cabal cabal.project ./
