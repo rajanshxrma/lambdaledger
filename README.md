@@ -9,10 +9,10 @@
 
 A ledger is one of the few backend problems where "it compiles and the happy path works" isn't the bar: money has to conserve exactly, every time, including when dozens of concurrent requests are racing to update the same two accounts. This project is a companion piece to [ferroledger](https://github.com/rajanshxrma/ferroledger) (the same design in async Rust/Axum) built specifically to answer a different question: what does this design look like when the *type system*, not just the database, is doing the work of making illegal states hard to construct?
 
-Both projects share the exact same domain rules (optimistic concurrency control with ascending-id lock ordering, idempotency keys, an append-only transaction log enforced at the database level) but lambdaledger pushes more of that enforcement into types that make the wrong thing not just checked, but unrepresentable:
+Both projects share the exact same domain rules (optimistic concurrency control, idempotency keys, an append-only transaction log enforced at the database level) but lambdaledger pushes more of that enforcement into types that make the wrong thing not just checked, but unrepresentable:
 
 - `Cents` and `Balance` are distinct newtypes with hidden constructors: there is no `Cents` value that means zero or negative, and no `Balance` value that means negative, because the smart constructors (`mkCents`, `mkBalance`) reject those at the boundary. Nothing downstream has to re-check.
-- `LockOrder` is the type that actually matters here: the only way to get one is `mkLockOrder`, which sorts a pair of account ids into ascending order and rejects a self-transfer. Every place that writes a transfer's two account updates takes a `LockOrder`, not two loose `AccountId`s, so writing them out of order, the exact bug class that causes deadlocks under concurrent transfers, is a compile error, not a code-review catch.
+- `LockOrder` holds a transfer's two accounts: the only way to get one is `mkLockOrder`, which sorts the pair of account ids into ascending order and rejects a self-transfer. The write loop doesn't use the sorted pair yet, it updates the payer first and then the payee, so the type doesn't rule out a deadlock between two opposite transfers.
 
 ## Design decision: `postgresql-simple`, not `Persistent`
 
@@ -27,7 +27,7 @@ flowchart TD
     Occ --> Fast{Idempotency key\nseen before?}
     Fast -->|yes| Return[Return existing entry]
     Fast -->|no| Begin[BEGIN]
-    Begin --> Read[Read touched account(s)\nascending id, no row lock]
+    Begin --> Read[Read touched account(s)\nno row lock]
     Read --> Model[Model.applyTx\npure, computes new balances]
     Model -->|domain error| RollbackFatal[ROLLBACK\nmap to 4xx]
     Model -->|ok| Cas[CAS UPDATE ... WHERE version = expected]
@@ -39,7 +39,7 @@ flowchart TD
     Commit --> Response[HTTP response]
 ```
 
-Every transfer's two account rows are read and written in **ascending `id` order**, enforced by the `LockOrder` type rather than left as a convention: see [Why](#why).
+A transfer reads and writes the payer's row first, then the payee's. Going in ascending `id` order through `LockOrder` isn't wired in yet: see [Why](#why).
 
 ## Domain model
 
