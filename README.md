@@ -117,3 +117,5 @@ curl localhost:8080/accounts/1/transactions
 **In:** `POST /accounts`, `GET /accounts/:id`, `POST /transactions`, `GET /accounts/:id/transactions`, `GET /healthz`; deposits, withdrawals, transfers; OCC with retry+backoff; idempotency; append-only log; QuickCheck + Postgres integration tests.
 
 **Deliberately out**, matching ferroledger's own ceiling plus a couple of single-session simplifications: authentication, multi-currency, pagination, account closure, migration tooling beyond one `init.sql`, metrics/observability, and distinguishing a "new" vs. "duplicate" transaction submission in the HTTP response: `Occ.applyTransaction` already computes that `Bool` internally (it's how the integration test proves resubmission doesn't double-apply), but the API handler currently discards it and always responds `200` with the entry; a fuller version would surface it as `201`/`200` or a body field. `GET /accounts/:id` also omits the account name to keep that endpoint to a single query.
+
+If you found this useful, consider starring the repo. It helps other people find it.
