@@ -6,10 +6,11 @@
 -- The central design idea: illegal ledger states should be hard to
 -- construct, not merely checked at runtime. Raw constructors for 'Cents',
 -- 'Balance', and 'LockOrder' are never exported — only smart constructors
--- that enforce their invariants. In particular, 'LockOrder' makes it a
--- compile-time impossibility to write a transfer's two account updates out
--- of ascending-id order, which is the deadlock-avoidance property
--- ferroledger enforces by convention in its Rust code.
+-- that enforce their invariants. In particular, 'LockOrder' always holds a
+-- transfer's two accounts in ascending-id order, which is the
+-- deadlock-avoidance property ferroledger enforces by convention in its
+-- Rust code. The write loop in "LambdaLedger.Occ" doesn't use that order
+-- yet: it updates the payer first, then the payee.
 module LambdaLedger.Types
   ( -- * Identifiers
     AccountId (..)
@@ -128,8 +129,8 @@ applyDelta :: Integer -> Balance -> Either LedgerError Balance
 applyDelta delta (Balance n) = mkBalance (n + delta)
 
 -- | Which side of an ordered pair a lock order started from — kept purely
--- for bookkeeping/telemetry; the CAS code always writes low-id first
--- regardless of 'Direction'.
+-- for bookkeeping, so the payer and payee can be recovered from the
+-- sorted pair.
 data Direction = LowToHigh | HighToLow
   deriving stock (Eq, Show)
 

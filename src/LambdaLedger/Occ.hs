@@ -4,7 +4,7 @@
 --
 -- Every attempt runs inside one Postgres transaction. Within that
 -- transaction: read the touched account(s)' current balance + version
--- (ascending id order, no row locks), compute the new balances with the
+-- (payer first, then payee, no row locks), compute the new balances with the
 -- pure model in "LambdaLedger.Model", CAS-write them back, then try to
 -- insert the transaction row under its idempotency key. If the CAS
 -- write loses a race, the whole Postgres transaction is rolled back and
